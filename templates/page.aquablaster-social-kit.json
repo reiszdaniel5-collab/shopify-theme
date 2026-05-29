@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "main": {
+      "type": "aquablaster-social-kit",
+      "settings": {}
+    }
+  },
+  "order": ["main"]
+}
