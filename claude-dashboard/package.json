@@ -1,0 +1,13 @@
+{
+  "name": "claude-code-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local dashboard for Claude Code: daily report, one-click skills & automations, and a browsable log of every session.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js --open"
+  }
+}

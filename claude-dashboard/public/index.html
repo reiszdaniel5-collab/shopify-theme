@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot" aria-hidden="true"></span>
+    <span>Claude&nbsp;Code Dashboard</span>
+  </div>
+  <nav class="tabs" aria-label="Views">
+    <button class="tab" data-view="today">Today</button>
+    <button class="tab" data-view="skills">Skills &amp; automations</button>
+    <button class="tab" data-view="sessions">Sessions</button>
+  </nav>
+  <div class="topbar-right">
+    <span id="env-chip" class="chip" title="Where this data comes from"></span>
+    <button id="theme-toggle" class="icon-btn" title="Switch light / dark">◐</button>
+  </div>
+</header>
+
+<main id="main">
+  <section id="view-today" class="view" hidden></section>
+  <section id="view-skills" class="view" hidden></section>
+  <section id="view-sessions" class="view" hidden></section>
+</main>
+
+<div id="tooltip" class="tooltip" role="status" hidden></div>
+<div id="modal-root"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
