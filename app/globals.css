@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/*
+ * Daciapont design tokenek — grafit / acél / amber paletta.
+ * A landing (későbbi) és a webshop közös vizuális nyelve.
+ */
+@theme {
+  /* Grafit — sötét alapfelületek */
+  --color-graphite-950: #0c0e11;
+  --color-graphite-900: #14171c;
+  --color-graphite-800: #1d2129;
+  --color-graphite-700: #2a2f3a;
+
+  /* Acél — semleges közép-tónusok, szövegek, keretek */
+  --color-steel-500: #6b7686;
+  --color-steel-400: #8a94a3;
+  --color-steel-300: #aab3c0;
+  --color-steel-200: #cdd3dc;
+  --color-steel-100: #e8ebf0;
+
+  /* Amber — akcentus (CTA, kiemelés) */
+  --color-amber-400: #fbbf24;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97706;
+
+  /* Tipográfia — next/font tölti be a CSS-változókat */
+  --font-display: var(--font-barlow-condensed), "Barlow Condensed", sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", monospace;
+}
+
+body {
+  background-color: var(--color-graphite-950);
+  color: var(--color-steel-100);
+  font-family: var(--font-sans);
+}

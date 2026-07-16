@@ -1,0 +1,211 @@
+// Daciapont webshop — Prisma séma (FÁZIS 1)
+// Pénzösszegek: Int, bruttó HUF (27% ÁFA-tartalommal), fillér nincs.
+// Rendelés-tételek árai SNAPSHOT-ként tárolódnak — későbbi árváltozás nem írhatja át a régi rendelést.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ────────────────────────── Enumok ──────────────────────────
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum CarModel {
+  SANDERO
+  DUSTER
+  LOGAN
+  DOKKER
+  LODGY
+  SPRING
+  JOGGER
+}
+
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  PAID
+  PROCESSING
+  SHIPPED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CARD_SIMPLEPAY
+  COD
+  BANK_TRANSFER
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ShippingMethod {
+  FOXPOST
+  GLS_HOME
+  PICKUP_BEKESCSABA
+}
+
+enum WithdrawalStatus {
+  RECEIVED
+  PROCESSING
+  DONE
+}
+
+enum StockMovementReason {
+  ORDER
+  RESTOCK
+  CORRECTION
+}
+
+// ────────────────────────── Modellek ──────────────────────────
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  products Product[]
+}
+
+model Product {
+  id             String          @id @default(cuid())
+  name           String
+  slug           String          @unique
+  oemNumber      String // gyári cikkszám — a szerelők erre keresnek
+  description    String
+  priceGrossHuf  Int // bruttó ár HUF-ban, 27% ÁFA-tartalommal
+  vatPercent     Int             @default(27)
+  stockQty       Int             @default(0)
+  leadTimeDays   Int? // „beszerezzük ~X nap alatt", ha nincs készleten
+  status         ProductStatus   @default(DRAFT)
+  images         String[]
+  brand          String // gyártó, pl. Bosch / TRW
+  categoryId     String
+  category       Category        @relation(fields: [categoryId], references: [id])
+  fitments       Fitment[]
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([categoryId])
+  @@index([oemNumber])
+  @@index([status])
+}
+
+model Fitment {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  model      CarModel
+  yearFrom   Int
+  yearTo     Int? // nyitott végű, ha a modell még gyártásban van
+  engineCode String? // pl. „1.5 dCi K9K"
+
+  @@index([productId])
+  @@index([model])
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  orderNumber String      @unique // emberi azonosító, pl. DP-2026-0001
+  status      OrderStatus @default(PENDING)
+
+  paymentMethod          PaymentMethod
+  paymentStatus          PaymentStatus @default(UNPAID)
+  simplepayTransactionId String?
+
+  // Vevőadatok
+  customerName  String
+  customerEmail String
+  customerPhone String
+
+  // Számlázási cím (cégnév + adószám opcionális — B2B műhelyeknek)
+  billingCompanyName String?
+  billingTaxNumber   String?
+  billingZip         String
+  billingCity        String
+  billingStreet      String
+  billingCountry     String  @default("HU")
+
+  // Szállítás: cím VAGY csomagpont-azonosító
+  shippingMethod ShippingMethod
+  shippingZip    String?
+  shippingCity   String?
+  shippingStreet String?
+  foxpostPointId String? // Foxpost csomagpont-azonosító
+
+  // Összegek — kizárólag szerveroldalon számolva
+  itemsTotalHuf  Int
+  shippingFeeHuf Int
+  codFeeHuf      Int @default(0)
+  grandTotalHuf  Int
+
+  invoiceNumber String? // Számlázz.hu számlaszám
+  note          String?
+
+  items          OrderItem[]
+  stockMovements StockMovement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([customerEmail])
+}
+
+model OrderItem {
+  id                   String  @id @default(cuid())
+  orderId              String
+  order                Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId            String
+  product              Product @relation(fields: [productId], references: [id])
+  nameSnapshot         String
+  oemSnapshot          String
+  unitPriceHufSnapshot Int
+  qty                  Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// Elállási nyilatkozat (online elállási funkció — 9. fázis használja)
+model WithdrawalRequest {
+  id          String           @id @default(cuid())
+  orderNumber String
+  email       String
+  items       Json
+  message     String?
+  status      WithdrawalStatus @default(RECEIVED)
+  createdAt   DateTime         @default(now())
+
+  @@index([orderNumber])
+}
+
+// Készlet-audit: minden készletváltozás nyomon követhető
+model StockMovement {
+  id        String              @id @default(cuid())
+  productId String
+  product   Product             @relation(fields: [productId], references: [id])
+  delta     Int
+  reason    StockMovementReason
+  orderId   String?
+  order     Order?              @relation(fields: [orderId], references: [id])
+  createdAt DateTime            @default(now())
+
+  @@index([productId])
+  @@index([orderId])
+}
