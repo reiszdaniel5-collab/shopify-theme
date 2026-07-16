@@ -1,0 +1,959 @@
+{%- comment -%}
+  DaciaPont Scroll World
+  Egy folytonos, gorgetessel bejarhato "vilag": a latogato egy Daciat vezet
+  hajnaltol napnyugtaig a DaciaPont hat fejezeten at. A vilag egyetlen
+  osszefuggo, parallax retegekbol allo SVG-taj; a gorgetes a kamera.
+{%- endcomment -%}
+
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  .dpw, .dpw * { margin: 0; padding: 0; box-sizing: border-box; }
+  .dpw {
+    position: relative;
+    background: #F6F1E4;
+    color: #24301F;
+    font-family: 'Inter', system-ui, sans-serif;
+    line-height: 1.55;
+    overflow: clip;
+  }
+  .dpw a { color: inherit; }
+  .dpw svg { display: block; }
+
+  /* ---------- track + stage ---------- */
+  .dpw-track { position: relative; height: auto; }
+  .dpw.is-live .dpw-track { height: 880vh; }
+  .dpw-stage { position: relative; }
+  .dpw.is-live .dpw-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* ---------- sky ---------- */
+  .dpw-sky, .dpw-sky-g { position: absolute; inset: 0; }
+  .dpw-sky { display: none; }
+  .dpw.is-live .dpw-sky { display: block; }
+  .dpw-sky-g { opacity: 0; }
+  .dpw-sky-g[data-sky="0"] { background: linear-gradient(180deg, #3A3357 0%, #B06A63 62%, #E89A6E 100%); opacity: 1; }
+  .dpw-sky-g[data-sky="1"] { background: linear-gradient(180deg, #8FBEDC 0%, #CFE0D2 62%, #F4E8CC 100%); }
+  .dpw-sky-g[data-sky="2"] { background: linear-gradient(180deg, #9CCAE0 0%, #D8E6D8 62%, #F7F0D8 100%); }
+  .dpw-sky-g[data-sky="3"] { background: linear-gradient(180deg, #A8C4D8 0%, #E2D2B0 62%, #F2D9A8 100%); }
+  .dpw-sky-g[data-sky="4"] { background: linear-gradient(180deg, #7A5F8A 0%, #C97D5C 62%, #EF9A5A 100%); }
+  .dpw-sky-g[data-sky="5"] { background: linear-gradient(180deg, #2E2A4A 0%, #6E4A55 62%, #C76B4E 100%); }
+  .dpw-sun {
+    position: absolute;
+    left: 0; top: 0;
+    width: 13vmin; height: 13vmin;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 38%, #FBE7B4 0%, #F2C879 55%, rgba(242, 200, 121, 0) 78%);
+    filter: blur(0.5px);
+    display: none;
+  }
+  .dpw.is-live .dpw-sun { display: block; }
+
+  /* ---------- world layers ---------- */
+  .dpw-layer {
+    position: absolute;
+    left: 0; bottom: 0;
+    height: 100%;
+    will-change: transform;
+    display: none;
+  }
+  .dpw.is-live .dpw-layer { display: block; }
+  .dpw-layer > svg { height: 100%; width: auto; }
+
+  /* ---------- car ---------- */
+  .dpw-car {
+    position: absolute;
+    left: 26%;
+    bottom: 8.6%;
+    height: 15.5%;
+    display: none;
+    will-change: transform;
+  }
+  .dpw.is-live .dpw-car { display: block; }
+  .dpw-car svg { height: 100%; width: auto; overflow: visible; }
+  .dpw-wheel { transform-box: fill-box; transform-origin: center; }
+  .dpw-beam { opacity: 0; transition: opacity 1.2s ease; }
+  .dpw.is-night .dpw-beam { opacity: 0.5; }
+
+  /* ---------- top bar ---------- */
+  .dpw-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px clamp(18px, 4vw, 44px);
+  }
+  .dpw:not(.is-live) .dpw-bar { position: static; }
+  .dpw-logo {
+    font-family: 'Archivo', sans-serif;
+    font-weight: 800;
+    font-size: 19px;
+    letter-spacing: 3.5px;
+    text-decoration: none;
+    color: #24301F;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-transform: uppercase;
+  }
+  .dpw-logo-mark {
+    width: 15px; height: 15px;
+    background: #D98A2B;
+    transform: rotate(45deg);
+    border: 2.5px solid #24301F;
+    flex: none;
+  }
+  .dpw-logo span { color: #4E5B44; }
+  .dpw-bar-right { display: flex; align-items: center; gap: 20px; }
+  .dpw-bar-tel {
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1.5px solid rgba(36, 48, 31, 0.35);
+    padding-bottom: 1px;
+  }
+  .dpw-bar-tel:hover, .dpw-bar-tel:focus-visible { border-bottom-color: #D98A2B; }
+  .dpw-bar-cta {
+    font-family: 'Archivo', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: #F6F1E4;
+    background: #24301F;
+    border: none;
+    cursor: pointer;
+    padding: 11px 22px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 0 #D98A2B;
+    transition: box-shadow 0.25s ease, color 0.25s ease;
+  }
+  .dpw-bar-cta:hover, .dpw-bar-cta:focus-visible { box-shadow: inset 0 -3.2em 0 0 #D98A2B; color: #24301F; }
+  @media (max-width: 760px) {
+    .dpw-bar-tel { display: none; }
+  }
+
+  /* ---------- chapters ---------- */
+  .dpw-chapters { position: relative; z-index: 6; }
+  .dpw.is-live .dpw-chapters {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .dpw-chapter {
+    background: rgba(246, 241, 228, 0.84);
+    -webkit-backdrop-filter: blur(7px);
+    backdrop-filter: blur(7px);
+    border: 1px solid rgba(36, 48, 31, 0.1);
+    border-radius: 18px;
+    padding: clamp(22px, 3vw, 34px);
+    max-width: 480px;
+  }
+  .dpw.is-live .dpw-chapter {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .dpw.is-live .dpw-chapter.is-on { pointer-events: auto; }
+  .dpw.is-live .dpw-chapter[data-ch="0"] { opacity: 1; }
+  .dpw.is-live .dpw-chapter[data-ch="0"],
+  .dpw.is-live .dpw-chapter[data-ch="2"],
+  .dpw.is-live .dpw-chapter[data-ch="4"] { left: clamp(18px, 6vw, 90px); top: 16%; }
+  .dpw.is-live .dpw-chapter[data-ch="1"],
+  .dpw.is-live .dpw-chapter[data-ch="3"] { right: clamp(18px, 6vw, 90px); top: 16%; }
+  .dpw.is-live .dpw-chapter[data-ch="5"] { right: clamp(18px, 6vw, 90px); top: 12%; max-width: 560px; }
+  @media (max-width: 760px) {
+    .dpw.is-live .dpw-chapter[data-ch="0"],
+    .dpw.is-live .dpw-chapter[data-ch="1"],
+    .dpw.is-live .dpw-chapter[data-ch="2"],
+    .dpw.is-live .dpw-chapter[data-ch="3"],
+    .dpw.is-live .dpw-chapter[data-ch="4"],
+    .dpw.is-live .dpw-chapter[data-ch="5"] {
+      left: 4.5%; right: 4.5%; top: auto; bottom: 7.5%;
+      max-width: none;
+      padding: 20px;
+      top: auto;
+    }
+  }
+
+  .dpw-eyebrow {
+    font-family: 'Archivo', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #A4551E;
+    margin-bottom: 14px;
+  }
+  .dpw-num {
+    font-family: 'Archivo', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: rgba(36, 48, 31, 0.5);
+    margin-bottom: 12px;
+  }
+  .dpw-num b { color: #D98A2B; font-weight: 800; }
+  .dpw-chapter h1, .dpw-chapter h2 {
+    font-family: 'Archivo', sans-serif;
+    font-weight: 800;
+    font-size: clamp(28px, 3.6vw, 46px);
+    line-height: 1.06;
+    letter-spacing: -0.5px;
+    margin-bottom: 14px;
+    text-wrap: balance;
+  }
+  .dpw-chapter h2 { font-size: clamp(24px, 2.9vw, 38px); }
+  .dpw-lead { font-size: clamp(14.5px, 1.25vw, 16.5px); color: rgba(36, 48, 31, 0.86); }
+  .dpw-tags {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .dpw-tags li {
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(78, 91, 68, 0.55);
+    color: #3B4A34;
+    background: rgba(246, 241, 228, 0.6);
+  }
+
+  /* hero scroll hint */
+  .dpw-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 22px;
+    font-family: 'Archivo', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #3B4A34;
+  }
+  .dpw-hint-road {
+    position: relative;
+    width: 64px; height: 18px;
+    border-radius: 999px;
+    background: #3C4144;
+    overflow: hidden;
+    flex: none;
+  }
+  .dpw-hint-road::before {
+    content: "";
+    position: absolute;
+    top: 8px; left: -18px;
+    width: 14px; height: 2.5px;
+    background: #F6F1E4;
+    box-shadow: 22px 0 0 #F6F1E4, 44px 0 0 #F6F1E4, 66px 0 0 #F6F1E4;
+    animation: dpw-dash 1.1s linear infinite;
+  }
+  @keyframes dpw-dash { to { transform: translateX(22px); } }
+  .dpw:not(.is-live) .dpw-hint { display: none; }
+
+  /* chapter 2 inline CTA */
+  .dpw-cta-line {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 20px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: 'Archivo', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #A4551E;
+    text-decoration: none;
+    border-bottom: 2px solid #D98A2B;
+    padding-bottom: 3px;
+  }
+  .dpw-cta-line i {
+    font-style: normal;
+    transition: transform 0.22s ease;
+    display: inline-block;
+  }
+  .dpw-cta-line:hover i, .dpw-cta-line:focus-visible i { transform: translateX(6px); }
+
+  /* contact chapter */
+  .dpw-contact-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 22px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(36, 48, 31, 0.16);
+  }
+  .dpw-contact-grid dt {
+    font-family: 'Archivo', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(36, 48, 31, 0.55);
+    margin-bottom: 3px;
+  }
+  .dpw-contact-grid dd { font-size: 14.5px; font-weight: 600; }
+  .dpw-contact-grid dd a { text-decoration: none; border-bottom: 1.5px solid rgba(36, 48, 31, 0.3); }
+  .dpw-contact-grid dd a:hover, .dpw-contact-grid dd a:focus-visible { border-bottom-color: #D98A2B; }
+  .dpw a.dpw-book {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 22px;
+    padding: 15px 26px;
+    border-radius: 14px;
+    text-decoration: none;
+    font-family: 'Archivo', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: 0.4px;
+    color: #F6F1E4;
+    background: linear-gradient(120deg, #4E5B44 0%, #3B4A34 100%);
+    border: 2px solid #24301F;
+    box-shadow: 4px 4px 0 #24301F;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .dpw a.dpw-book:hover, .dpw a.dpw-book:focus-visible { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #24301F; }
+  .dpw-book svg { flex: none; }
+  @media (max-width: 760px) {
+    .dpw-contact-grid { grid-template-columns: 1fr; gap: 10px; }
+    .dpw.is-live .dpw-chapter[data-ch="5"] .dpw-lead { display: none; }
+  }
+
+  /* ---------- chapter dots ---------- */
+  .dpw-nav {
+    position: absolute;
+    right: clamp(10px, 2vw, 26px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 8;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .dpw.is-live .dpw-nav { display: flex; }
+  .dpw-dot {
+    position: relative;
+    width: 22px; height: 22px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .dpw-dot::before {
+    content: "";
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: rgba(36, 48, 31, 0.32);
+    border: 2px solid transparent;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+  }
+  .dpw-dot.is-on::before { background: #D98A2B; border-color: #24301F; transform: scale(1.45); }
+  .dpw-dot:focus-visible { outline: 2px solid #D98A2B; outline-offset: 2px; border-radius: 50%; }
+  .dpw-dot em {
+    position: absolute;
+    right: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-style: normal;
+    font-family: 'Archivo', sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #24301F;
+    background: rgba(246, 241, 228, 0.9);
+    padding: 4px 10px;
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .dpw-dot:hover em, .dpw-dot:focus-visible em { opacity: 1; }
+  @media (max-width: 760px) {
+    .dpw-nav { right: 8px; gap: 10px; }
+    .dpw-dot em { display: none; }
+  }
+
+  /* ---------- static fallback (no JS / reduced motion) ---------- */
+  .dpw:not(.is-live) .dpw-chapter {
+    margin: 34px auto;
+    max-width: 640px;
+  }
+  .dpw:not(.is-live) .dpw-chapters { padding: 20px 5vw 60px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dpw .dpw-hint-road::before { animation: none; }
+  }
+</style>
+
+<div class="dpw" id="dpw-{{ section.id }}">
+  <div class="dpw-track">
+    <div class="dpw-stage">
+
+      <div class="dpw-sky" aria-hidden="true">
+        <div class="dpw-sky-g" data-sky="0"></div>
+        <div class="dpw-sky-g" data-sky="1"></div>
+        <div class="dpw-sky-g" data-sky="2"></div>
+        <div class="dpw-sky-g" data-sky="3"></div>
+        <div class="dpw-sky-g" data-sky="4"></div>
+        <div class="dpw-sky-g" data-sky="5"></div>
+      </div>
+      <div class="dpw-sun" aria-hidden="true"></div>
+
+      {%- comment -%} Tavoli dombok: lassu reteg {%- endcomment -%}
+      <div class="dpw-layer" data-layer="far" aria-hidden="true">
+        <svg viewBox="0 0 4200 900" preserveAspectRatio="xMinYMax slice" fill="none">
+          <path d="M0 900 L0 620 Q260 545 560 605 Q860 660 1150 585 Q1440 515 1740 610 Q2040 700 2330 600 Q2620 505 2920 585 Q3220 660 3510 575 Q3800 495 4200 600 L4200 900 Z" fill="#9FB2A0" opacity="0.6"/>
+          <path d="M0 900 L0 700 Q320 640 640 690 Q960 738 1280 675 Q1600 615 1920 690 Q2240 760 2560 685 Q2880 615 3200 680 Q3520 742 3840 670 L4200 700 L4200 900 Z" fill="#8FA37A" opacity="0.72"/>
+          <g fill="#77876B" opacity="0.75">
+            <rect x="1272" y="596" width="14" height="52"/>
+            <path d="M1266 600 L1279 566 L1292 600 Z"/>
+            <rect x="1236" y="620" width="26" height="30"/>
+            <rect x="1300" y="616" width="34" height="34"/>
+            <rect x="2160" y="590" width="120" height="60"/>
+            <rect x="2196" y="560" width="20" height="34"/>
+            <rect x="3440" y="590" width="16" height="56"/>
+            <ellipse cx="3448" cy="580" rx="24" ry="18"/>
+          </g>
+        </svg>
+      </div>
+
+      {%- comment -%} Kozepso reteg: fak, falu, a DaciaPont csarnok, raktar {%- endcomment -%}
+      <div class="dpw-layer" data-layer="mid" aria-hidden="true">
+        <svg viewBox="0 0 7200 900" preserveAspectRatio="xMinYMax slice" fill="none">
+          <defs>
+            <g id="dpw-tree">
+              <rect x="-7" y="-40" width="14" height="42" fill="#6B5138"/>
+              <ellipse cx="0" cy="-72" rx="48" ry="42" fill="#5F7A4E"/>
+              <ellipse cx="-22" cy="-52" rx="26" ry="22" fill="#547044"/>
+            </g>
+            <g id="dpw-house">
+              <rect x="0" y="30" width="96" height="66" fill="#D9CBB2"/>
+              <path d="M-8 32 L48 -8 L104 32 Z" fill="#8C5A3C"/>
+              <rect x="14" y="52" width="20" height="24" fill="#4A4038"/>
+              <rect x="58" y="52" width="22" height="20" fill="#F3E8CF"/>
+            </g>
+            <g id="dpw-rack">
+              <rect x="0" y="-190" width="150" height="190" fill="#4A4F44"/>
+              <rect x="8" y="-180" width="134" height="8" fill="#6E7566"/>
+              <rect x="8" y="-124" width="134" height="8" fill="#6E7566"/>
+              <rect x="8" y="-68" width="134" height="8" fill="#6E7566"/>
+              <rect x="16" y="-172" width="34" height="42" fill="#C08A45"/>
+              <rect x="58" y="-166" width="30" height="36" fill="#A4551E"/>
+              <rect x="96" y="-172" width="36" height="42" fill="#C08A45"/>
+              <rect x="20" y="-116" width="40" height="42" fill="#A4551E"/>
+              <rect x="70" y="-110" width="30" height="36" fill="#C08A45"/>
+              <rect x="16" y="-60" width="34" height="52" fill="#C08A45"/>
+              <rect x="60" y="-56" width="42" height="48" fill="#8C6238"/>
+            </g>
+          </defs>
+
+          <rect x="0" y="688" width="7200" height="212" fill="#97A87B"/>
+
+          <use href="#dpw-tree" x="240" y="700"/>
+          <use href="#dpw-tree" x="470" y="702" transform="scale(1)" opacity="0.9"/>
+          <use href="#dpw-tree" x="960" y="700"/>
+          <use href="#dpw-tree" x="1180" y="704" opacity="0.85"/>
+
+          <g transform="translate(1700 600)">
+            <use href="#dpw-house" x="0" y="0"/>
+            <use href="#dpw-house" x="150" y="6"/>
+            <use href="#dpw-house" x="300" y="-2"/>
+          </g>
+          <use href="#dpw-tree" x="2180" y="700"/>
+          <use href="#dpw-tree" x="2420" y="702"/>
+
+          {%- comment -%} DaciaPont telephely: iroda + nyitott szervizcsarnok {%- endcomment -%}
+          <g transform="translate(2840 0)">
+            <rect x="0" y="470" width="360" height="230" fill="#D9CBB2"/>
+            <rect x="0" y="440" width="360" height="40" fill="#4E5B44"/>
+            <rect x="34" y="540" width="70" height="90" fill="#3E4A56"/>
+            <rect x="130" y="540" width="70" height="90" fill="#3E4A56"/>
+            <rect x="236" y="540" width="90" height="160" fill="#4A4038"/>
+            <rect x="40" y="490" width="280" height="34" rx="4" fill="#24301F"/>
+            <text x="180" y="514" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="24" letter-spacing="6" fill="#F6F1E4">DACIAPONT</text>
+          </g>
+          <g transform="translate(3200 0)">
+            <rect x="0" y="420" width="1160" height="60" fill="#4E5B44"/>
+            <rect x="0" y="480" width="1160" height="220" fill="#5C6355"/>
+            <rect x="40" y="500" width="500" height="200" fill="#333A30"/>
+            <rect x="600" y="500" width="500" height="200" fill="#333A30"/>
+            <circle cx="180" cy="530" r="14" fill="#F2D98A"/>
+            <circle cx="400" cy="530" r="14" fill="#F2D98A"/>
+            <circle cx="760" cy="530" r="14" fill="#F2D98A"/>
+            <circle cx="980" cy="530" r="14" fill="#F2D98A"/>
+            {%- comment -%} emelon allo auto a masodik allasban {%- endcomment -%}
+            <g transform="translate(660 0)">
+              <rect x="60" y="666" width="16" height="34" fill="#8A9199"/>
+              <rect x="304" y="666" width="16" height="34" fill="#8A9199"/>
+              <rect x="40" y="650" width="300" height="16" fill="#8A9199"/>
+              <g transform="translate(60 560)">
+                <path d="M10 74 L26 42 Q34 24 58 22 L128 16 Q170 14 196 34 L226 52 L252 58 Q262 62 262 72 L262 84 L10 84 Z" fill="#4E5B44"/>
+                <path d="M66 26 L124 21 Q158 20 180 36 L196 46 L92 50 Z" fill="#26301F"/>
+                <circle cx="66" cy="84" r="17" fill="#1E2118"/>
+                <circle cx="206" cy="84" r="17" fill="#1E2118"/>
+                <circle cx="66" cy="84" r="6" fill="#8A9199"/>
+                <circle cx="206" cy="84" r="6" fill="#8A9199"/>
+              </g>
+            </g>
+          </g>
+
+          <use href="#dpw-tree" x="4560" y="700"/>
+
+          {%- comment -%} alkatreszraktar polcsorok {%- endcomment -%}
+          <g transform="translate(4980 700)">
+            <use href="#dpw-rack" x="0" y="0"/>
+            <use href="#dpw-rack" x="190" y="0"/>
+            <use href="#dpw-rack" x="380" y="0"/>
+            <use href="#dpw-rack" x="570" y="0"/>
+          </g>
+          <g transform="translate(4930 460)">
+            <rect x="0" y="0" width="810" height="46" fill="#4E5B44"/>
+            <text x="405" y="32" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="26" letter-spacing="8" fill="#F6F1E4">ALKATRÉSZRAKTÁR</text>
+            <rect x="0" y="46" width="14" height="194" fill="#4A4F44"/>
+            <rect x="796" y="46" width="14" height="194" fill="#4A4F44"/>
+          </g>
+
+          <use href="#dpw-tree" x="6080" y="700"/>
+          <use href="#dpw-tree" x="6320" y="703" opacity="0.9"/>
+          <use href="#dpw-tree" x="6820" y="700"/>
+          <use href="#dpw-tree" x="7040" y="702" opacity="0.85"/>
+        </svg>
+      </div>
+
+      {%- comment -%} Kozeli reteg: az ut, tablak, kapu, roadside reszletek {%- endcomment -%}
+      <div class="dpw-layer" data-layer="near" aria-hidden="true">
+        <svg viewBox="0 0 10800 900" preserveAspectRatio="xMinYMax slice" fill="none">
+          <defs>
+            <pattern id="dpw-lane" x="0" y="0" width="170" height="12" patternUnits="userSpaceOnUse">
+              <rect x="0" y="3" width="80" height="7" rx="3.5" fill="#EFE7D2" opacity="0.85"/>
+            </pattern>
+            <g id="dpw-post">
+              <rect x="-5" y="-46" width="10" height="46" fill="#EFE7D2"/>
+              <rect x="-5" y="-46" width="10" height="12" fill="#A4551E"/>
+            </g>
+            <g id="dpw-bush">
+              <ellipse cx="0" cy="-16" rx="42" ry="22" fill="#4E6440"/>
+              <ellipse cx="30" cy="-10" rx="30" ry="16" fill="#43593A"/>
+            </g>
+          </defs>
+
+          <rect x="0" y="690" width="10800" height="60" fill="#8B9E6E"/>
+          <rect x="0" y="742" width="10800" height="128" fill="#3C4144"/>
+          <rect x="0" y="798" width="10800" height="12" fill="url(#dpw-lane)"/>
+          <rect x="0" y="866" width="10800" height="34" fill="#7B8C61"/>
+
+          <use href="#dpw-post" x="420" y="742"/>
+          <use href="#dpw-post" x="1620" y="742"/>
+          <use href="#dpw-post" x="2820" y="742"/>
+          <use href="#dpw-post" x="6020" y="742"/>
+          <use href="#dpw-post" x="7220" y="742"/>
+          <use href="#dpw-post" x="9420" y="742"/>
+
+          {%- comment -%} 1. fejezet: tavolsagjelzo tabla {%- endcomment -%}
+          <g transform="translate(950 0)">
+            <rect x="-8" y="560" width="16" height="182" fill="#5A6157"/>
+            <rect x="-130" y="500" width="260" height="66" rx="8" fill="#3B4A34" stroke="#F6F1E4" stroke-width="4"/>
+            <text x="0" y="545" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="34" fill="#F6F1E4">DaciaPont 12</text>
+          </g>
+          <use href="#dpw-bush" x="1240" y="742"/>
+
+          {%- comment -%} 2. fejezet: foglalas totem {%- endcomment -%}
+          <g transform="translate(2780 0)">
+            <rect x="-10" y="470" width="20" height="272" fill="#24301F"/>
+            <rect x="-115" y="380" width="230" height="180" rx="12" fill="#F6F1E4" stroke="#24301F" stroke-width="5"/>
+            <rect x="-115" y="380" width="230" height="48" rx="12" fill="#D98A2B"/>
+            <rect x="-115" y="404" width="230" height="24" fill="#D98A2B"/>
+            <text x="0" y="414" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="24" letter-spacing="3" fill="#24301F">FOGLALÁS</text>
+            <rect x="-88" y="448" width="176" height="12" rx="6" fill="#B9AE95"/>
+            <rect x="-88" y="476" width="176" height="12" rx="6" fill="#B9AE95"/>
+            <rect x="-88" y="504" width="120" height="12" rx="6" fill="#B9AE95"/>
+            <circle cx="62" cy="530" r="16" fill="#4E5B44"/>
+            <path d="M55 530 L60 536 L71 522" stroke="#F6F1E4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <use href="#dpw-bush" x="3120" y="742"/>
+
+          {%- comment -%} 3. fejezet: DACIAPONT kapu az ut folott {%- endcomment -%}
+          <g transform="translate(4470 0)">
+            <rect x="-330" y="430" width="44" height="312" fill="#4E5B44" stroke="#24301F" stroke-width="5"/>
+            <rect x="286" y="430" width="44" height="312" fill="#4E5B44" stroke="#24301F" stroke-width="5"/>
+            <rect x="-360" y="360" width="720" height="76" rx="10" fill="#24301F"/>
+            <text x="0" y="412" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="46" letter-spacing="14" fill="#F6F1E4">DACIAPONT</text>
+            <rect x="-24" y="322" width="48" height="48" rx="6" transform="rotate(45 0 346)" fill="#D98A2B" stroke="#24301F" stroke-width="5"/>
+          </g>
+
+          {%- comment -%} 4. fejezet: szerszamos szekreny + gumioszlop {%- endcomment -%}
+          <g transform="translate(6250 0)">
+            <rect x="0" y="560" width="130" height="182" rx="8" fill="#A4551E" stroke="#24301F" stroke-width="5"/>
+            <rect x="14" y="580" width="102" height="26" rx="5" fill="#C08A45"/>
+            <rect x="14" y="620" width="102" height="26" rx="5" fill="#C08A45"/>
+            <rect x="14" y="660" width="102" height="26" rx="5" fill="#C08A45"/>
+            <g transform="translate(210 0)">
+              <ellipse cx="0" cy="726" rx="52" ry="18" fill="#1E2118"/>
+              <ellipse cx="0" cy="694" rx="52" ry="18" fill="#2A2D26"/>
+              <ellipse cx="0" cy="662" rx="52" ry="18" fill="#1E2118"/>
+              <ellipse cx="0" cy="662" rx="20" ry="7" fill="#4A4F44"/>
+            </g>
+          </g>
+
+          {%- comment -%} 5. fejezet: raklap ladakkal {%- endcomment -%}
+          <g transform="translate(8150 0)">
+            <rect x="0" y="716" width="220" height="26" fill="#8C6238"/>
+            <rect x="16" y="640" width="86" height="76" fill="#C08A45" stroke="#24301F" stroke-width="4"/>
+            <rect x="112" y="656" width="76" height="60" fill="#A4551E" stroke="#24301F" stroke-width="4"/>
+            <rect x="40" y="576" width="80" height="64" fill="#C08A45" stroke="#24301F" stroke-width="4"/>
+            <text x="56" y="688" font-family="Archivo, sans-serif" font-weight="700" font-size="20" fill="#24301F">DP</text>
+          </g>
+          <use href="#dpw-bush" x="8560" y="742"/>
+
+          {%- comment -%} 6. fejezet: bucsuzo tabla + fak {%- endcomment -%}
+          <g transform="translate(10080 0)">
+            <rect x="-8" y="560" width="16" height="182" fill="#5A6157"/>
+            <rect x="-150" y="492" width="300" height="74" rx="8" fill="#3B4A34" stroke="#F6F1E4" stroke-width="4"/>
+            <text x="0" y="527" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="26" fill="#F6F1E4">Jó utat kíván</text>
+            <text x="0" y="556" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="700" font-size="26" fill="#D98A2B">a DaciaPont</text>
+          </g>
+          <use href="#dpw-bush" x="10480" y="742"/>
+        </svg>
+      </div>
+
+      {%- comment -%} Az auto: rogzitett pozicio, a vilag mozog alatta {%- endcomment -%}
+      <div class="dpw-car" aria-hidden="true">
+        <svg viewBox="0 0 340 140">
+          <polygon class="dpw-beam" points="322,52 700,10 700,120 330,84" fill="url(#dpw-beam-g)"/>
+          <defs>
+            <linearGradient id="dpw-beam-g" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#F2D98A" stop-opacity="0.9"/>
+              <stop offset="1" stop-color="#F2D98A" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="170" cy="126" rx="130" ry="9" fill="#24301F" opacity="0.25"/>
+          <g class="dpw-car-body">
+            <rect x="90" y="20" width="88" height="8" rx="4" fill="#26301F"/>
+            <path d="M14 96 Q10 74 26 68 L46 62 Q58 34 84 30 L176 26 Q210 26 232 46 L258 64 L306 72 Q326 76 328 92 L328 100 Q328 108 318 108 L26 108 Q14 108 14 96 Z" fill="#4E5B44"/>
+            <path d="M88 36 L170 32 Q196 32 214 48 L228 60 L100 64 Z" fill="#26301F"/>
+            <rect x="152" y="34" width="8" height="28" fill="#4E5B44"/>
+            <rect x="238" y="60" width="34" height="8" rx="4" fill="#3B4A34"/>
+            <rect x="316" y="76" width="12" height="10" rx="3" fill="#F2D98A"/>
+            <rect x="14" y="84" width="12" height="10" rx="3" fill="#A4551E"/>
+            <rect x="24" y="100" width="304" height="8" rx="4" fill="#3B4A34"/>
+          </g>
+          <g class="dpw-wheel">
+            <circle cx="85" cy="108" r="26" fill="#1E2118"/>
+            <circle cx="85" cy="108" r="12" fill="#8A9199"/>
+            <path d="M85 98 L85 118 M75 108 L95 108 M78 101 L92 115 M92 101 L78 115" stroke="#1E2118" stroke-width="3"/>
+            <circle cx="85" cy="108" r="3.5" fill="#1E2118"/>
+          </g>
+          <g class="dpw-wheel">
+            <circle cx="255" cy="108" r="26" fill="#1E2118"/>
+            <circle cx="255" cy="108" r="12" fill="#8A9199"/>
+            <path d="M255 98 L255 118 M245 108 L265 108 M248 101 L262 115 M262 101 L248 115" stroke="#1E2118" stroke-width="3"/>
+            <circle cx="255" cy="108" r="3.5" fill="#1E2118"/>
+          </g>
+        </svg>
+      </div>
+
+      <header class="dpw-bar">
+        <a class="dpw-logo" href="/" aria-label="DaciaPont kezdolap">
+          <span class="dpw-logo-mark" aria-hidden="true"></span>
+          Dacia<span>Pont</span>
+        </a>
+        <div class="dpw-bar-right">
+          <a class="dpw-bar-tel" href="tel:{{ section.settings.phone | remove: ' ' }}">{{ section.settings.phone }}</a>
+          <button class="dpw-bar-cta" type="button" data-goto="5">Foglalás</button>
+        </div>
+      </header>
+
+      <div class="dpw-chapters">
+        <article class="dpw-chapter" data-ch="0">
+          <p class="dpw-eyebrow">Független Dacia szerviz · Budapest</p>
+          <h1>Minden út a Dacia&shy;Pontra vezet.</h1>
+          <p class="dpw-lead">Hajnali indulás, esti hazaérés: a Daciád közte kemény napot dolgozik. Görgess végig az úton, és nézd meg, mi történik nálunk, amíg a kulcs a pultunkon pihen.</p>
+          <p class="dpw-hint" aria-hidden="true"><span class="dpw-hint-road"></span>Indulj el a görgetéssel</p>
+        </article>
+
+        <article class="dpw-chapter" data-ch="1">
+          <p class="dpw-num"><b>02</b> / 06 · Foglalás</p>
+          <h2>Időpont két perc alatt</h2>
+          <p class="dpw-lead">Írd meg, mit érzel a kormányon és mit hallasz a motortérből. Aznap visszahívunk, 48 órán belül pedig időpontot kapsz, várólista nélkül.</p>
+          <ul class="dpw-tags">
+            <li>Aznapi visszahívás</li>
+            <li>Időpont 48 órán belül</li>
+          </ul>
+          <button class="dpw-cta-line" type="button" data-goto="5">Időpontot kérek <i>&rarr;</i></button>
+        </article>
+
+        <article class="dpw-chapter" data-ch="2">
+          <p class="dpw-num"><b>03</b> / 06 · Diagnosztika</p>
+          <h2>Előbb megértjük, csak utána szereljük</h2>
+          <p class="dpw-lead">Gyári szintű diagnosztikával olvassuk ki, mit üzen az autód. A hibalistát érthetően elmagyarázzuk, az ajánlat pedig fix: annyit fizetsz, amennyiben megállapodtunk.</p>
+          <ul class="dpw-tags">
+            <li>Gyári diagnosztika</li>
+            <li>Fix árajánlat</li>
+          </ul>
+        </article>
+
+        <article class="dpw-chapter" data-ch="3">
+          <p class="dpw-num"><b>04</b> / 06 · Szerviz</p>
+          <h2>Az emelőn dől el a nyugalmad</h2>
+          <p class="dpw-lead">Olajcsere, vezérlés, futómű, fék: a négy nagy tétel, amin egy Dacia élete múlik. Minden munkánkra egy év garanciát vállalunk, a cserélt alkatrészt kérésre megmutatjuk.</p>
+          <ul class="dpw-tags">
+            <li>1 év munkagarancia</li>
+            <li>Csak egyeztetett munka</li>
+          </ul>
+        </article>
+
+        <article class="dpw-chapter" data-ch="4">
+          <p class="dpw-num"><b>05</b> / 06 · Alkatrész</p>
+          <h2>Raktárról, nem várólistáról</h2>
+          <p class="dpw-lead">Szűrők, fékbetétek, vezérléskészletek és kopó alkatrészek több ezer tételben, polcról. Ami nincs készleten, azt másnapra beszerezzük, eredeti vagy minősített utángyártott kivitelben.</p>
+          <ul class="dpw-tags">
+            <li>Több ezer tétel raktáron</li>
+            <li>Másnapi beszerzés</li>
+          </ul>
+        </article>
+
+        <article class="dpw-chapter" data-ch="5">
+          <p class="dpw-eyebrow">Kapcsolat</p>
+          <h2>Estére újra úton vagy</h2>
+          <p class="dpw-lead">Az átadásnál elmondjuk, mit csináltunk, mire érdemes figyelned, és mikor találkozunk legközelebb. Addig is: jó utat.</p>
+          <dl class="dpw-contact-grid">
+            <div>
+              <dt>Cím</dt>
+              <dd>{{ section.settings.address }}</dd>
+            </div>
+            <div>
+              <dt>Telefon</dt>
+              <dd><a href="tel:{{ section.settings.phone | remove: ' ' }}">{{ section.settings.phone }}</a></dd>
+            </div>
+            <div>
+              <dt>E-mail</dt>
+              <dd><a href="mailto:{{ section.settings.email }}">{{ section.settings.email }}</a></dd>
+            </div>
+            <div>
+              <dt>Nyitvatartás</dt>
+              <dd>{{ section.settings.hours }}</dd>
+            </div>
+          </dl>
+          <a class="dpw-book" href="mailto:{{ section.settings.email }}?subject=Id%C5%91pontfoglal%C3%A1s">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M2 10 L16 10 M11 4 L17 10 L11 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Időpontot foglalok
+          </a>
+        </article>
+      </div>
+
+      <nav class="dpw-nav" aria-label="Fejezetek">
+        <button class="dpw-dot is-on" type="button" data-goto="0" aria-label="Indulás"><em>Indulás</em></button>
+        <button class="dpw-dot" type="button" data-goto="1" aria-label="Foglalás"><em>Foglalás</em></button>
+        <button class="dpw-dot" type="button" data-goto="2" aria-label="Diagnosztika"><em>Diagnosztika</em></button>
+        <button class="dpw-dot" type="button" data-goto="3" aria-label="Szerviz"><em>Szerviz</em></button>
+        <button class="dpw-dot" type="button" data-goto="4" aria-label="Alkatrész"><em>Alkatrész</em></button>
+        <button class="dpw-dot" type="button" data-goto="5" aria-label="Kapcsolat"><em>Kapcsolat</em></button>
+      </nav>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  function init(root) {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduce.matches) return;
+
+    var track = root.querySelector('.dpw-track');
+    var stage = root.querySelector('.dpw-stage');
+    var layers = [];
+    root.querySelectorAll('.dpw-layer').forEach(function (el) {
+      layers.push({ el: el, svg: el.querySelector('svg'), w: 0, x: 0 });
+    });
+    var skies = root.querySelectorAll('.dpw-sky-g');
+    var sun = root.querySelector('.dpw-sun');
+    var car = root.querySelector('.dpw-car');
+    var wheels = root.querySelectorAll('.dpw-wheel');
+    var chapters = root.querySelectorAll('.dpw-chapter');
+    var dots = root.querySelectorAll('.dpw-dot');
+    var CH = [0, 0.2, 0.4, 0.6, 0.8, 1];
+
+    root.classList.add('is-live');
+
+    var vw = 0, vh = 0, trackTop = 0, range = 1;
+    var cur = 0, target = 0, wheelRot = 0, prevNearX = 0;
+    var wheelR = 12, lastW = window.innerWidth;
+
+    function measure() {
+      vw = window.innerWidth;
+      vh = stage.getBoundingClientRect().height || window.innerHeight;
+      layers.forEach(function (l) { l.w = l.svg.getBoundingClientRect().width; });
+      var r = track.getBoundingClientRect();
+      trackTop = r.top + (window.pageYOffset || document.documentElement.scrollTop);
+      range = Math.max(1, track.offsetHeight - vh);
+      var carH = car.getBoundingClientRect().height || 1;
+      wheelR = (26 / 140) * carH;
+    }
+
+    function readTarget() {
+      var y = window.pageYOffset || document.documentElement.scrollTop;
+      target = Math.min(1, Math.max(0, (y - trackTop) / range));
+    }
+
+    function smooth(x) { return x * x * (3 - 2 * x); }
+
+    function apply(t) {
+      var p = cur;
+
+      layers.forEach(function (l) {
+        var max = Math.max(0, l.w - vw);
+        var x = -p * max;
+        if (Math.abs(x - l.x) > 0.05) {
+          l.el.style.transform = 'translate3d(' + x.toFixed(2) + 'px,0,0)';
+          l.x = x;
+        }
+      });
+
+      for (var i = 0; i < skies.length; i++) {
+        var wgt = Math.max(0, 1 - Math.abs(p - CH[i]) / 0.2);
+        skies[i].style.opacity = smooth(Math.min(1, wgt)).toFixed(3);
+      }
+
+      var sx = (0.1 + 0.76 * p) * vw;
+      var sy = (0.66 - 0.42 * Math.sin(p * Math.PI)) * vh;
+      sun.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';
+      sun.style.opacity = (p > 0.93 ? Math.max(0, 1 - (p - 0.93) / 0.07) : 1).toFixed(3);
+
+      var near = layers[layers.length - 1];
+      var dx = prevNearX - near.x;
+      prevNearX = near.x;
+      wheelRot += (dx / Math.max(1, wheelR)) * 57.2958;
+      var rotCss = 'rotate(' + wheelRot.toFixed(1) + 'deg)';
+      wheels.forEach(function (w) { w.style.transform = rotCss; });
+
+      var speed = Math.min(6, Math.abs(dx) * 0.18);
+      var bob = Math.sin(t / 240) * (1.4 + speed * 0.5);
+      car.style.transform = 'translate3d(0,' + bob.toFixed(2) + 'px,0)';
+
+      root.classList.toggle('is-night', p > 0.86);
+
+      var active = 0, best = 2;
+      chapters.forEach(function (chEl) {
+        var i = parseInt(chEl.getAttribute('data-ch'), 10);
+        var d = Math.abs(p - CH[i]);
+        if (i === 0 && p < CH[0]) d = 0;
+        if (i === CH.length - 1 && p > CH[i]) d = 0;
+        var w = smooth(Math.max(0, Math.min(1, 1 - d / 0.11)));
+        chEl.style.opacity = w.toFixed(3);
+        chEl.style.transform = 'translate3d(0,' + ((1 - w) * 34).toFixed(1) + 'px,0)';
+        chEl.classList.toggle('is-on', w > 0.5);
+        if (d < best) { best = d; active = i; }
+      });
+      dots.forEach(function (dot, i) { dot.classList.toggle('is-on', i === active); });
+    }
+
+    var raf;
+    function loop(t) {
+      readTarget();
+      cur += (target - cur) * 0.11;
+      if (Math.abs(target - cur) < 0.00008) cur = target;
+      apply(t || 0);
+      raf = window.requestAnimationFrame(loop);
+    }
+
+    function goTo(i) {
+      measure();
+      var y = trackTop + CH[i] * range;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }
+
+    root.querySelectorAll('[data-goto]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        goTo(parseInt(btn.getAttribute('data-goto'), 10));
+      });
+    });
+
+    window.addEventListener('resize', function () {
+      if (window.innerWidth !== lastW) {
+        lastW = window.innerWidth;
+        measure();
+      }
+    }, { passive: true });
+    window.addEventListener('orientationchange', function () {
+      window.setTimeout(measure, 250);
+    }, { passive: true });
+
+    reduce.addEventListener && reduce.addEventListener('change', function (e) {
+      if (e.matches) {
+        window.cancelAnimationFrame(raf);
+        root.classList.remove('is-live', 'is-night');
+        chapters.forEach(function (c) { c.style.cssText = ''; });
+      }
+    });
+
+    measure();
+    prevNearX = 0;
+    readTarget();
+    cur = target;
+    loop(0);
+  }
+
+  var roots = document.querySelectorAll('.dpw');
+  for (var i = 0; i < roots.length; i++) init(roots[i]);
+})();
+</script>
+
+{% schema %}
+{
+  "name": "DaciaPont Scroll World",
+  "settings": [
+    {
+      "type": "text",
+      "id": "phone",
+      "label": "Telefonszám",
+      "default": "+36 1 555 0140"
+    },
+    {
+      "type": "text",
+      "id": "email",
+      "label": "E-mail cím",
+      "default": "szerviz@daciapont.hu"
+    },
+    {
+      "type": "text",
+      "id": "address",
+      "label": "Cím",
+      "default": "1117 Budapest, Szerelő utca 12."
+    },
+    {
+      "type": "text",
+      "id": "hours",
+      "label": "Nyitvatartás",
+      "default": "Hétfő és péntek között 8:00 és 17:00"
+    }
+  ],
+  "presets": [
+    {
+      "name": "DaciaPont Scroll World"
+    }
+  ]
+}
+{% endschema %}

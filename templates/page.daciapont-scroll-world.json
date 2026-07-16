@@ -1,0 +1,9 @@
+{
+  "sections": {
+    "main": {
+      "type": "daciapont-scroll-world",
+      "settings": {}
+    }
+  },
+  "order": ["main"]
+}
